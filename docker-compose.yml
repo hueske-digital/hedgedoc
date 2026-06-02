@@ -1,0 +1,66 @@
+services:
+  app:
+    image: quay.io/hedgedoc/hedgedoc:alpine
+    restart: unless-stopped
+    environment:
+      - CMD_DB_URL=postgres://hedgedoc:hedgedoc@db:5432/hedgedoc
+      - CMD_DOMAIN=${CMD_DOMAIN}
+      - CMD_SESSION_SECRET=${CMD_SESSION_SECRET}
+      - CMD_PROTOCOL_USESSL=true
+      - CMD_URL_ADDPORT=false
+      - CMD_ALLOW_ANONYMOUS=false
+      - CMD_ALLOW_ANONYMOUS_EDITS=true
+      - CMD_ALLOW_EMAIL_REGISTER=false
+      - CMD_ALLOW_FREEURL=false
+      - CMD_DEFAULT_PERMISSION=limited
+      - CMD_CSP_ENABLE=true
+      - CMD_EMAIL=false
+      - CMD_USECDN=false
+      - CMD_ALLOW_GRAVATAR=false
+      - CMD_SESSION_LIFE_TIME=2592000000
+      # OAuth2 / OIDC login via Pocket ID (secrets/URLs in .env)
+      - CMD_OAUTH2_PROVIDERNAME=Pocket ID
+      - CMD_OAUTH2_CLIENT_ID=${CMD_OAUTH2_CLIENT_ID}
+      - CMD_OAUTH2_CLIENT_SECRET=${CMD_OAUTH2_CLIENT_SECRET}
+      - CMD_OAUTH2_AUTHORIZATION_URL=${CMD_OAUTH2_AUTHORIZATION_URL}
+      - CMD_OAUTH2_TOKEN_URL=${CMD_OAUTH2_TOKEN_URL}
+      - CMD_OAUTH2_USER_PROFILE_URL=${CMD_OAUTH2_USER_PROFILE_URL}
+      - CMD_OAUTH2_SCOPE=openid profile email
+      - CMD_OAUTH2_USER_PROFILE_ID_ATTR=sub
+      - CMD_OAUTH2_USER_PROFILE_USERNAME_ATTR=preferred_username
+      - CMD_OAUTH2_USER_PROFILE_DISPLAY_NAME_ATTR=name
+      - CMD_OAUTH2_USER_PROFILE_EMAIL_ATTR=email
+      - CADDY_DOMAIN=${CMD_DOMAIN}
+      - CADDY_TYPE=external
+      - CADDY_PORT=3000
+    volumes:
+      - uploads:/hedgedoc/public/uploads
+    networks:
+      default:
+      caddy:
+    depends_on:
+      - db
+
+  db:
+    image: pgautoupgrade/pgautoupgrade:latest
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=hedgedoc
+      - POSTGRES_PASSWORD=hedgedoc
+      - POSTGRES_DB=hedgedoc
+    volumes:
+      - db_data:/var/lib/postgresql
+    networks:
+      default:
+    labels:
+      ofelia.restart: "true"
+      ofelia.enabled: "true"
+      ofelia.job-exec.hedgedocdbbackup.schedule: "0 0 1 * * *"
+      ofelia.job-exec.hedgedocdbbackup.command: "sh -c 'pg_dumpall -U hedgedoc -f /var/lib/postgresql/backup.sql'"
+
+volumes:
+  uploads:
+  db_data:
+
+networks:
+  caddy:
